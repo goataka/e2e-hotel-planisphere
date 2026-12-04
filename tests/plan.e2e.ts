@@ -1,8 +1,9 @@
 // features/plan.feature に対応する。
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { expectCurrentPage, logIn, moveToNavigationItem, openHomePage } from './support/steps.ts';
-import { REGISTERED_USER, SITE_PATH } from './support/site.ts';
+import { SITE_PATH } from './support/site.ts';
+
+const OPEN_PLAN_PAGE_GOAL = 'ナビゲーションの「宿泊予約」を開く';
 
 const PLAN_NAMES_WITHOUT_LOGIN = [
   'お得な特典付きプラン',
@@ -39,45 +40,46 @@ const PLAN_NAMES_FOR_PREMIUM_MEMBER = [
   'テーマパーク優待プラン',
 ] as const;
 
-// プラン情報は Ajax で非同期に読み込まれるため、件数と各プラン名を待ってから確認する。
+// プラン情報は Ajax で非同期に読み込まれるため、件数の一致を待ってから各プラン名を確認する。
 const PLAN_CARD_TITLE_SELECTOR = '.card-title';
 
 test.describe('宿泊プラン一覧', () => {
-  test('未ログイン状態でプラン一覧が表示されること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, '宿泊予約');
+  test.beforeEach(async ({ app }) => {
+    await app.open(SITE_PATH.home);
+  });
 
-    await expectCurrentPage(context, SITE_PATH.plans);
+  test('未ログイン状態でプラン一覧が表示されること', async ({ agent, browser, screen }) => {
+    await agent.act(OPEN_PLAN_PAGE_GOAL);
+
     await expect(browser.locator(PLAN_CARD_TITLE_SELECTOR)).toHaveCount(PLAN_NAMES_WITHOUT_LOGIN.length);
     for (const planName of PLAN_NAMES_WITHOUT_LOGIN) {
       await expect(screen.getByText(planName, { exact: true })).toBeVisible();
     }
   });
 
-  test('一般会員でログイン状態でプラン一覧が表示されること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
-    await logIn(context, REGISTERED_USER.normalMember.email, REGISTERED_USER.normalMember.password);
-    await moveToNavigationItem(context, '宿泊予約');
+  test(
+    '一般会員でログイン状態でプラン一覧が表示されること',
+    { session: 'normalMember' },
+    async ({ agent, browser, screen }) => {
+      await agent.act(OPEN_PLAN_PAGE_GOAL);
 
-    await expect(browser.locator(PLAN_CARD_TITLE_SELECTOR)).toHaveCount(PLAN_NAMES_FOR_NORMAL_MEMBER.length);
-    for (const planName of PLAN_NAMES_FOR_NORMAL_MEMBER) {
-      await expect(screen.getByText(planName, { exact: true })).toBeVisible();
-    }
-  });
+      await expect(browser.locator(PLAN_CARD_TITLE_SELECTOR)).toHaveCount(PLAN_NAMES_FOR_NORMAL_MEMBER.length);
+      for (const planName of PLAN_NAMES_FOR_NORMAL_MEMBER) {
+        await expect(screen.getByText(planName, { exact: true })).toBeVisible();
+      }
+    },
+  );
 
-  test('プレミアム会員でログイン状態でプラン一覧が表示されること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
-    await logIn(context, REGISTERED_USER.premiumMember.email, REGISTERED_USER.premiumMember.password);
-    await moveToNavigationItem(context, '宿泊予約');
+  test(
+    'プレミアム会員でログイン状態でプラン一覧が表示されること',
+    { session: 'premiumMember' },
+    async ({ agent, browser, screen }) => {
+      await agent.act(OPEN_PLAN_PAGE_GOAL);
 
-    await expect(browser.locator(PLAN_CARD_TITLE_SELECTOR)).toHaveCount(PLAN_NAMES_FOR_PREMIUM_MEMBER.length);
-    for (const planName of PLAN_NAMES_FOR_PREMIUM_MEMBER) {
-      await expect(screen.getByText(planName, { exact: true })).toBeVisible();
-    }
-  });
+      await expect(browser.locator(PLAN_CARD_TITLE_SELECTOR)).toHaveCount(PLAN_NAMES_FOR_PREMIUM_MEMBER.length);
+      for (const planName of PLAN_NAMES_FOR_PREMIUM_MEMBER) {
+        await expect(screen.getByText(planName, { exact: true })).toBeVisible();
+      }
+    },
+  );
 });

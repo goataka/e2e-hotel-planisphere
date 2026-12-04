@@ -1,31 +1,21 @@
 // features/reserve.feature に対応する。
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { dateAfterDays, slashDateAfterDays, toJapaneseFormat } from './support/dates.ts';
 import { formatYen, oneNightTotalBillYen, twoNightTotalBillYen } from './support/billing.ts';
-import { REGISTERED_USER } from './support/site.ts';
+import { dateAfterDays, slashDateAfterDays, toJapaneseFormat } from './support/dates.ts';
 import {
-  closeDatePickerIfOpen,
-  closeReservationDialog,
-  confirmReservationContent,
-  expectElementToContainText,
-  expectFieldErrorMessage,
+  expectElementText,
+  expectFieldError,
   expectFieldValue,
+  expectNoPageText,
   expectOnlyOneTabOpen,
-  expectPageNotToContainText,
-  expectPageToContainText,
+  expectPageText,
   expectRoomInformation,
   expectSuccessDialogMessage,
   expectTotalBill,
-  fillReservationForm,
-  logIn,
-  moveToNavigationItem,
-  openHomePage,
-  openReservationWindowForPlan,
-  selectAdditionalPlan,
-  submitReservation,
-  type SiteContext,
-} from './support/steps.ts';
+} from './support/checks.ts';
+import { REGISTERED_USER, SITE_PATH } from './support/site.ts';
+import type { Agent, Browser } from './support/types.ts';
 
 const PLAN_NAME = {
   limitedTimeBenefit: 'お得な特典付きプラン',
@@ -39,18 +29,23 @@ const ROOM_NAME = {
 
 const REQUIRED_FIELD_MESSAGE = 'このフィールドを入力してください。';
 const RESERVATION_COMPLETE_MESSAGE = 'ご来館、心よりお待ちしております。';
+const GUEST_NAME = 'テスト太郎';
+const NONE_LABEL = 'なし';
 const TOMORROW_DAYS = 1;
 const TODAY_DAYS = 0;
 const PREMIUM_STAY_START_DAYS = 90;
 const PREMIUM_NIGHTS = 2;
 const LONG_RANGE_DAYS = 91;
-const OUT_OF_RANGE_COUNT = '10';
-const MAXIMUM_COUNT_MESSAGE = '9以下の値を入力してください。';
-const MINIMUM_COUNT_MESSAGE = '1以上の値を入力してください。';
-const NONE_LABEL = 'なし';
 const PREMIUM_HEAD_COUNT = '4';
 const PREMIUM_COMMENT = 'あああ\n\nいいいいいいい\nうう';
-const GUEST_NAME = 'テスト太郎';
+
+const OPEN_PLAN_GOAL = '「宿泊予約」ページを開き、プラン {planName} の「このプランで予約」ボタンを押す';
+const FILL_FORM_GOAL =
+  '予約フォームの宿泊日に {date}、宿泊数に {term}、人数に {headCount}、氏名に {username} を入力する';
+const CONFIRM_GOAL = '「予約内容を確認する」ボタンを押す';
+const SUBMIT_GOAL = '「この内容で予約する」ボタンを押す';
+const CLOSE_DIALOG_GOAL = '完了ダイアログの「閉じる」ボタンを押す';
+const CLOSE_DATE_PICKER_GOAL = '日付の選択画面が開いていれば「閉じる」ボタンを押す';
 
 // 「○日後から○泊」の表示文字列を作る。
 const stayPeriodText = (startDays: number, nights: number): string => {
@@ -59,231 +54,206 @@ const stayPeriodText = (startDays: number, nights: number): string => {
   return `${toJapaneseFormat(start)} 〜 ${toJapaneseFormat(end)} ${nights}泊`;
 };
 
-// 「お得な特典付きプラン」の予約画面を新しいタブで開く。
-const openReservationForLimitedTimeBenefitPlan = async (context: SiteContext): Promise<void> => {
-  await moveToNavigationItem(context, '宿泊予約');
-  await openReservationWindowForPlan(context, PLAN_NAME.limitedTimeBenefit);
-};
-
-// 定義済みユーザでログインし、プレミアムプランの予約画面を開く。
-const openReservationForPremiumMember = async (context: SiteContext): Promise<void> => {
-  await moveToNavigationItem(context, 'ログイン');
-  await logIn(context, REGISTERED_USER.premiumMember.email, REGISTERED_USER.premiumMember.password);
-  await moveToNavigationItem(context, '宿泊予約');
-  await openReservationWindowForPlan(context, PLAN_NAME.premium);
-};
+// プランの「このプランで予約」を押して開く予約画面（新しいタブ）を、操作対象として有効にする。
+const openReservationForPlan = (browser: Browser, agent: Agent, planName: string): Promise<void> =>
+  browser
+    .waitForPopup(async () => {
+      await agent.act(OPEN_PLAN_GOAL, { params: { planName } });
+    })
+    .then(() => undefined);
 
 test.describe('宿泊予約', () => {
-  test('画面表示時の初期値が設定されていること_未ログイン', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
-
-    await expectPageToContainText(context, PLAN_NAME.limitedTimeBenefit);
-    await expectFieldValue(context, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
-    await expectFieldValue(context, '宿泊数', '1');
-    await expectFieldValue(context, '人数', '1');
-    await expectPageNotToContainText(context, 'メールアドレス');
-    await expectPageNotToContainText(context, '電話番号');
-
-    await fillReservationForm(context, { contact: 'メールでのご連絡' });
-    await expectPageToContainText(context, 'メールアドレス');
-    await expectPageNotToContainText(context, '電話番号');
-    await expectFieldValue(context, 'メールアドレス', '');
-
-    await fillReservationForm(context, { contact: '電話でのご連絡' });
-    await expectPageNotToContainText(context, 'メールアドレス');
-    await expectPageToContainText(context, '電話番号');
-    await expectFieldValue(context, '電話番号', '');
-
-    await expectRoomInformation(context, ROOM_NAME.standardTwin);
+  test.beforeEach(async ({ app }) => {
+    await app.open(SITE_PATH.home);
   });
 
-  test('画面表示時の初期値が設定されていること_ログイン済み', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForPremiumMember(context);
+  test('画面表示時の初期値が設定されていること_未ログイン', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await expectPageToContainText(context, PLAN_NAME.premium);
-    await expectFieldValue(context, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
-    await expectFieldValue(context, '宿泊数', '1');
-    await expectFieldValue(context, '人数', '2');
-    await expectFieldValue(context, '氏名', '山田一郎');
-    await expectPageNotToContainText(context, 'メールアドレス');
-    await expectPageNotToContainText(context, '電話番号');
+    await expectPageText(page, PLAN_NAME.limitedTimeBenefit);
+    await expectFieldValue(page, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
+    await expectFieldValue(page, '宿泊数', '1');
+    await expectFieldValue(page, '人数', '1');
+    await expectNoPageText(page, 'メールアドレス');
+    await expectNoPageText(page, '電話番号');
 
-    await fillReservationForm(context, { contact: 'メールでのご連絡' });
-    await expectPageToContainText(context, 'メールアドレス');
-    await expectPageNotToContainText(context, '電話番号');
-    await expectFieldValue(context, 'メールアドレス', REGISTERED_USER.premiumMember.email);
+    await agent.act('確認のご連絡を「メールでのご連絡」に指定する');
+    await expectPageText(page, 'メールアドレス');
+    await expectNoPageText(page, '電話番号');
+    await expectFieldValue(page, 'メールアドレス', '');
 
-    await fillReservationForm(context, { contact: '電話でのご連絡' });
-    await expectPageNotToContainText(context, 'メールアドレス');
-    await expectPageToContainText(context, '電話番号');
-    await expectFieldValue(context, '電話番号', '01234567891');
+    await agent.act('確認のご連絡を「電話でのご連絡」に指定する');
+    await expectNoPageText(page, 'メールアドレス');
+    await expectPageText(page, '電話番号');
+    await expectFieldValue(page, '電話番号', '');
 
-    await expectRoomInformation(context, ROOM_NAME.premiumTwin);
+    await expectRoomInformation(page, ROOM_NAME.standardTwin);
   });
 
-  test('入力値が空白でエラーとなること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
+  test(
+    '画面表示時の初期値が設定されていること_ログイン済み',
+    { session: 'premiumMember' },
+    async ({ agent, browser, screen }) => {
+      const page = { browser, screen };
+      await openReservationForPlan(browser, agent, PLAN_NAME.premium);
 
-    await fillReservationForm(context, {
-      date: '',
-      term: '',
-      headCount: '',
-      username: GUEST_NAME,
+      await expectPageText(page, PLAN_NAME.premium);
+      await expectFieldValue(page, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
+      await expectFieldValue(page, '宿泊数', '1');
+      await expectFieldValue(page, '人数', '2');
+      await expectFieldValue(page, '氏名', '山田一郎');
+      await expectNoPageText(page, 'メールアドレス');
+      await expectNoPageText(page, '電話番号');
+
+      await agent.act('確認のご連絡を「メールでのご連絡」に指定する');
+      await expectPageText(page, 'メールアドレス');
+      await expectNoPageText(page, '電話番号');
+      await expectFieldValue(page, 'メールアドレス', REGISTERED_USER.premiumMember.email);
+
+      await agent.act('確認のご連絡を「電話でのご連絡」に指定する');
+      await expectNoPageText(page, 'メールアドレス');
+      await expectPageText(page, '電話番号');
+      await expectFieldValue(page, '電話番号', '01234567891');
+
+      await expectRoomInformation(page, ROOM_NAME.premiumTwin);
+    },
+  );
+
+  test('入力値が空白でエラーとなること', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
+
+    await agent.act(FILL_FORM_GOAL, { params: { date: '', term: '', headCount: '', username: GUEST_NAME } });
+
+    await expectFieldError(page, '#date', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#term', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#head-count', REQUIRED_FIELD_MESSAGE);
+  });
+
+  test('不正な入力値でエラーとなること_小', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
+
+    await agent.act(FILL_FORM_GOAL, {
+      params: { date: slashDateAfterDays(TODAY_DAYS), term: '0', headCount: '0', username: GUEST_NAME },
     });
 
-    await expectFieldErrorMessage(context, '#date', REQUIRED_FIELD_MESSAGE);
-    await expectFieldErrorMessage(context, '#term', REQUIRED_FIELD_MESSAGE);
-    await expectFieldErrorMessage(context, '#head-count', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#date', '翌日以降の日付を入力してください。');
+    await expectFieldError(page, '#term', '1以上の値を入力してください。');
+    await expectFieldError(page, '#head-count', '1以上の値を入力してください。');
   });
 
-  test('不正な入力値でエラーとなること_小', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
+  test('不正な入力値でエラーとなること_大', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await fillReservationForm(context, {
-      date: slashDateAfterDays(TODAY_DAYS),
-      term: '0',
-      headCount: '0',
-      username: GUEST_NAME,
+    await agent.act(FILL_FORM_GOAL, {
+      params: { date: slashDateAfterDays(LONG_RANGE_DAYS), term: '10', headCount: '10', username: GUEST_NAME },
+    });
+    await agent.act(CLOSE_DATE_PICKER_GOAL);
+
+    await expectFieldError(page, '#date', '3ヶ月以内の日付を入力してください。');
+    await expectFieldError(page, '#term', '9以下の値を入力してください。');
+    await expectFieldError(page, '#head-count', '9以下の値を入力してください。');
+  });
+
+  test('不正な入力値でエラーとなること_文字列', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
+
+    await agent.act(FILL_FORM_GOAL, {
+      params: { date: '12/3//345', term: 'a', headCount: 'a', username: GUEST_NAME },
     });
 
-    await expectFieldErrorMessage(context, '#date', '翌日以降の日付を入力してください。');
-    await expectFieldErrorMessage(context, '#term', MINIMUM_COUNT_MESSAGE);
-    await expectFieldErrorMessage(context, '#head-count', MINIMUM_COUNT_MESSAGE);
+    await expectFieldError(page, '#date', '有効な値を入力してください。');
+    await expectFieldError(page, '#term', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#head-count', REQUIRED_FIELD_MESSAGE);
   });
 
-  test('不正な入力値でエラーとなること_大', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
+  test('不正な入力値でエラーとなること_確定時_メール選択', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await fillReservationForm(context, {
-      date: slashDateAfterDays(LONG_RANGE_DAYS),
-      term: OUT_OF_RANGE_COUNT,
-      headCount: OUT_OF_RANGE_COUNT,
-      username: GUEST_NAME,
-    });
-    await closeDatePickerIfOpen(context);
+    await agent.act(
+      '氏名を空にし、確認のご連絡を「メールでのご連絡」に指定し、メールアドレスを空にして、「予約内容を確認する」ボタンを押す',
+    );
 
-    await expectFieldErrorMessage(context, '#date', '3ヶ月以内の日付を入力してください。');
-    await expectFieldErrorMessage(context, '#term', MAXIMUM_COUNT_MESSAGE);
-    await expectFieldErrorMessage(context, '#head-count', MAXIMUM_COUNT_MESSAGE);
+    await expectFieldError(page, '#username', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#email', REQUIRED_FIELD_MESSAGE);
   });
 
-  test('不正な入力値でエラーとなること_文字列', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
+  test('不正な入力値でエラーとなること_確定時_電話選択', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await fillReservationForm(context, {
-      date: '12/3//345',
-      term: 'a',
-      headCount: 'a',
-      username: GUEST_NAME,
-    });
+    await agent.act(
+      '氏名を空にし、確認のご連絡を「電話でのご連絡」に指定し、電話番号を空にして、「予約内容を確認する」ボタンを押す',
+    );
 
-    await expectFieldErrorMessage(context, '#date', '有効な値を入力してください。');
-    await expectFieldErrorMessage(context, '#term', REQUIRED_FIELD_MESSAGE);
-    await expectFieldErrorMessage(context, '#head-count', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#username', REQUIRED_FIELD_MESSAGE);
+    await expectFieldError(page, '#tel', REQUIRED_FIELD_MESSAGE);
   });
 
-  test('不正な入力値でエラーとなること_確定時_メール選択', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
+  test('宿泊予約が完了すること_未ログイン_初期値', async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await fillReservationForm(context, {
-      username: '',
-      contact: 'メールでのご連絡',
-      email: '',
-    });
-    await confirmReservationContent(context);
-
-    await expectFieldErrorMessage(context, '#username', REQUIRED_FIELD_MESSAGE);
-    await expectFieldErrorMessage(context, '#email', REQUIRED_FIELD_MESSAGE);
-  });
-
-  test('不正な入力値でエラーとなること_確定時_電話選択', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
-
-    await fillReservationForm(context, {
-      username: '',
-      contact: '電話でのご連絡',
-      tel: '',
-    });
-    await confirmReservationContent(context);
-
-    await expectFieldErrorMessage(context, '#username', REQUIRED_FIELD_MESSAGE);
-    await expectFieldErrorMessage(context, '#tel', REQUIRED_FIELD_MESSAGE);
-  });
-
-  test('宿泊予約が完了すること_未ログイン_初期値', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForLimitedTimeBenefitPlan(context);
-
-    await fillReservationForm(context, { username: GUEST_NAME, contact: '希望しない' });
-    await confirmReservationContent(context);
+    await agent.act(
+      '氏名に {username} を入力し、確認のご連絡を「希望しない」に指定して、「予約内容を確認する」ボタンを押す',
+      { params: { username: GUEST_NAME } },
+    );
 
     const stayStart = dateAfterDays(TOMORROW_DAYS);
-    await expectTotalBill(context, formatYen(oneNightTotalBillYen(stayStart)));
-    await expectElementToContainText(context, '#plan-name', PLAN_NAME.limitedTimeBenefit);
-    await expectElementToContainText(context, '#term', stayPeriodText(TOMORROW_DAYS, 1));
-    await expectElementToContainText(context, '#head-count', '1');
-    await expectElementToContainText(context, '#plans', NONE_LABEL);
-    await expectElementToContainText(context, '#username', GUEST_NAME);
-    await expectElementToContainText(context, '#contact', '希望しない');
-    await expectElementToContainText(context, '#comment', NONE_LABEL);
+    await expectTotalBill(page, formatYen(oneNightTotalBillYen(stayStart)));
+    await expectElementText(page, '#plan-name', PLAN_NAME.limitedTimeBenefit);
+    await expectElementText(page, '#term', stayPeriodText(TOMORROW_DAYS, 1));
+    await expectElementText(page, '#head-count', '1');
+    await expectElementText(page, '#plans', NONE_LABEL);
+    await expectElementText(page, '#username', GUEST_NAME);
+    await expectElementText(page, '#contact', '希望しない');
+    await expectElementText(page, '#comment', NONE_LABEL);
 
-    await submitReservation(context);
-
-    await expectSuccessDialogMessage(context, RESERVATION_COMPLETE_MESSAGE);
-    await closeReservationDialog(context);
-    await expectOnlyOneTabOpen(context);
+    await agent.act(SUBMIT_GOAL);
+    await expectSuccessDialogMessage(page, RESERVATION_COMPLETE_MESSAGE);
+    await agent.act(CLOSE_DIALOG_GOAL);
+    await expectOnlyOneTabOpen(page);
   });
 
-  test('宿泊予約が完了すること_ログイン', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await openReservationForPremiumMember(context);
+  test('宿泊予約が完了すること_ログイン', { session: 'premiumMember' }, async ({ agent, browser, screen }) => {
+    const page = { browser, screen };
+    await openReservationForPlan(browser, agent, PLAN_NAME.premium);
 
-    await fillReservationForm(context, {
-      date: slashDateAfterDays(PREMIUM_STAY_START_DAYS),
-      term: `${PREMIUM_NIGHTS}`,
-      headCount: PREMIUM_HEAD_COUNT,
-      contact: 'メールでのご連絡',
-      comment: PREMIUM_COMMENT,
+    await agent.act(FILL_FORM_GOAL, {
+      params: {
+        date: slashDateAfterDays(PREMIUM_STAY_START_DAYS),
+        term: `${PREMIUM_NIGHTS}`,
+        headCount: PREMIUM_HEAD_COUNT,
+        username: REGISTERED_USER.premiumMember.email,
+      },
     });
-    await selectAdditionalPlan(context, '朝食バイキング', true);
-    await selectAdditionalPlan(context, '昼からチェックインプラン', true);
-    await selectAdditionalPlan(context, 'お得な観光プラン', false);
-    await confirmReservationContent(context);
+    await agent.act('確認のご連絡を「メールでのご連絡」に指定し、ご要望・ご連絡事項等に {comment} を入力する', {
+      params: { comment: PREMIUM_COMMENT },
+    });
+    await agent.act(
+      '追加プランの「朝食バイキング」と「昼からチェックインプラン」にチェックを入れ、「お得な観光プラン」のチェックを外して、「予約内容を確認する」ボタンを押す',
+    );
 
     const stayStart = dateAfterDays(PREMIUM_STAY_START_DAYS);
-    await expectTotalBill(context, formatYen(twoNightTotalBillYen(stayStart)));
-    await expectElementToContainText(context, '#plan-name', PLAN_NAME.premium);
-    await expectElementToContainText(context, '#term', stayPeriodText(PREMIUM_STAY_START_DAYS, PREMIUM_NIGHTS));
-    await expectElementToContainText(context, '#head-count', PREMIUM_HEAD_COUNT);
-    await expectElementToContainText(context, '#plans', '朝食バイキング');
-    await expectElementToContainText(context, '#plans', '昼からチェックインプラン');
-    await expect(context.browser.locator('#plans')).not.toContainText('お得な観光プラン');
-    await expectElementToContainText(context, '#username', '山田一郎');
-    await expectElementToContainText(context, '#contact', `メール：${REGISTERED_USER.premiumMember.email}`);
-    await expectElementToContainText(context, '#comment', 'いいいいいいい');
+    await expectTotalBill(page, formatYen(twoNightTotalBillYen(stayStart)));
+    await expectElementText(page, '#plan-name', PLAN_NAME.premium);
+    await expectElementText(page, '#term', stayPeriodText(PREMIUM_STAY_START_DAYS, PREMIUM_NIGHTS));
+    await expectElementText(page, '#head-count', PREMIUM_HEAD_COUNT);
+    await expectElementText(page, '#plans', '朝食バイキング');
+    await expectElementText(page, '#plans', '昼からチェックインプラン');
+    await expect(browser.locator('#plans')).not.toContainText('お得な観光プラン');
+    await expectElementText(page, '#username', '山田一郎');
+    await expectElementText(page, '#contact', `メール：${REGISTERED_USER.premiumMember.email}`);
+    await expectElementText(page, '#comment', 'いいいいいいい');
 
-    await submitReservation(context);
-
-    await expectSuccessDialogMessage(context, RESERVATION_COMPLETE_MESSAGE);
-    await closeReservationDialog(context);
-    await expectOnlyOneTabOpen(context);
+    await agent.act(SUBMIT_GOAL);
+    await expectSuccessDialogMessage(page, RESERVATION_COMPLETE_MESSAGE);
+    await agent.act(CLOSE_DIALOG_GOAL);
+    await expectOnlyOneTabOpen(page);
   });
 });

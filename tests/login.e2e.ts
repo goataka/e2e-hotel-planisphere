@@ -1,48 +1,40 @@
 // features/login.feature に対応する。
 import { test } from '@e2e-dev/web';
-import {
-  expectCurrentPage,
-  expectElementToContainText,
-  logIn,
-  moveToNavigationItem,
-  openHomePage,
-} from './support/steps.ts';
-import { REGISTERED_USER, SITE_PATH } from './support/site.ts';
+import { credentials } from 'e2e';
+import { expectElementText, expectPageUrl } from './support/checks.ts';
+import { SITE_PATH } from './support/site.ts';
+import { SIGN_IN_GOAL } from './support/goals.ts';
 
+const UNREGISTERED_USER = { email: 'error@example.com', password: 'error' } as const;
 const REQUIRED_FIELD_MESSAGE = 'このフィールドを入力してください。';
 const UNREGISTERED_USER_MESSAGE = 'メールアドレスまたはパスワードが違います。';
-const UNREGISTERED_USER = { email: 'error@example.com', password: 'error' } as const;
 
 test.describe('ログイン', () => {
-  test('定義済みユーザでログインができること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
-
-    await logIn(context, REGISTERED_USER.premiumMember.email, REGISTERED_USER.premiumMember.password);
-
-    await expectCurrentPage(context, SITE_PATH.mypage);
+  test.beforeEach(async ({ app }) => {
+    await app.open(SITE_PATH.home);
   });
 
-  test('未入力でエラーとなること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
+  test('定義済みユーザでログインができること', async ({ agent, browser, screen }) => {
+    const member = credentials.user('premiumMember');
 
-    await logIn(context, '', '');
+    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, password: member.password } });
 
-    await expectElementToContainText(context, '#email-message', REQUIRED_FIELD_MESSAGE);
-    await expectElementToContainText(context, '#password-message', REQUIRED_FIELD_MESSAGE);
+    await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
   });
 
-  test('未登録のユーザでエラーとなること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
+  test('未入力でエラーとなること', async ({ agent, browser, screen }) => {
+    await agent.act('ナビゲーションの「ログイン」を開き、メールアドレスとパスワードを空のまま送信する');
 
-    await logIn(context, UNREGISTERED_USER.email, UNREGISTERED_USER.password);
+    await expectElementText({ browser, screen }, '#email-message', REQUIRED_FIELD_MESSAGE);
+    await expectElementText({ browser, screen }, '#password-message', REQUIRED_FIELD_MESSAGE);
+  });
 
-    await expectElementToContainText(context, '#email-message', UNREGISTERED_USER_MESSAGE);
-    await expectElementToContainText(context, '#password-message', UNREGISTERED_USER_MESSAGE);
+  test('未登録のユーザでエラーとなること', async ({ agent, browser, screen }) => {
+    await agent.act(SIGN_IN_GOAL, {
+      params: { email: UNREGISTERED_USER.email, password: UNREGISTERED_USER.password },
+    });
+
+    await expectElementText({ browser, screen }, '#email-message', UNREGISTERED_USER_MESSAGE);
+    await expectElementText({ browser, screen }, '#password-message', UNREGISTERED_USER_MESSAGE);
   });
 });

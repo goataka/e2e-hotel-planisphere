@@ -1,42 +1,18 @@
 // features/mypage.feature と features/mypage-new.feature に対応する。
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
+import { expectElementText, expectMyPageProfile, expectPageUrl } from './support/checks.ts';
+import { NEW_MEMBER, NEW_MEMBER_SIGNUP_PARAMS, SIGN_IN_GOAL, SIGNUP_GOAL } from './support/goals.ts';
 import {
   acceptDialogsAndRecordMessages,
-  confirmIconSettings,
-  deleteAccount,
-  expectCurrentPage,
+  attachIconImage,
   expectIconBorderColor,
-  expectIconDisplayed,
-  expectIconErrorMessage,
   expectIconWidth,
-  expectMyPageProfile,
-  fillSignupForm,
-  logIn,
-  moveToNavigationItem,
-  openHomePage,
-  openIconSettings,
   saveHtmlSnapshot,
   setIconBorderColor,
   setIconZoom,
-  submitSignupForm,
-  takeEvidenceScreenshot,
-  type SiteContext,
-  uploadIconImage,
-} from './support/steps.ts';
+} from './support/mechanics.ts';
 import { REGISTERED_USER, SITE_PATH, UPLOAD_FILE } from './support/site.ts';
-
-const NEW_MEMBER = {
-  email: 'new-user@example.com',
-  password: '11111111',
-  username: '田中花子',
-  address: '神奈川県横浜市港区',
-  tel: '09876543211',
-  gender: '女性',
-  birthday: '01-01-2000',
-  displayedBirthday: '2000年1月1日',
-  notification: '受け取らない',
-} as const;
 
 const ICON_ZOOM_PERCENT = 80;
 const ICON_WIDTH_PIXELS = 65;
@@ -45,25 +21,11 @@ const WITHDRAWAL_COMPLETE_MESSAGE = '退会処理を完了しました。ご利�
 const ICON_IMAGE_TYPE_ERROR = '画像ファイルを選択してください。';
 const ICON_SIZE_ERROR = 'ファイルサイズは10KB以下にしてください。';
 
-// 新規ユーザを登録する（マイページに遷移するまで）。
-const registerNewMember = async (context: SiteContext): Promise<void> => {
-  await moveToNavigationItem(context, '会員登録');
-  await fillSignupForm(context, {
-    email: NEW_MEMBER.email,
-    password: NEW_MEMBER.password,
-    passwordConfirmation: NEW_MEMBER.password,
-    username: NEW_MEMBER.username,
-    rank: '一般会員',
-    address: NEW_MEMBER.address,
-    tel: NEW_MEMBER.tel,
-    gender: '女性',
-    birthday: NEW_MEMBER.birthday,
-    notification: '受け取らない',
-  });
-  await submitSignupForm(context);
-};
-
 test.describe('マイページ（定義済みユーザ）', () => {
+  test.beforeEach(async ({ app }) => {
+    await app.open(SITE_PATH.home);
+  });
+
   test.each([
     {
       email: REGISTERED_USER.premiumMember.email,
@@ -109,81 +71,73 @@ test.describe('マイページ（定義済みユーザ）', () => {
       birthday: '1992年8月31日',
       notification: '受け取る',
     },
-  ])('定義済みユーザの情報が表示されること（$email）', async (row, { app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await moveToNavigationItem(context, 'ログイン');
+  ])('定義済みユーザの情報が表示されること（$email）', async (row, { agent, browser, screen }) => {
+    await agent.act(SIGN_IN_GOAL, { params: { email: row.email, password: row.password } });
 
-    await logIn(context, row.email, row.password);
-
-    await expectCurrentPage(context, SITE_PATH.mypage);
-    await expectMyPageProfile(context, row);
+    await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
+    await expectMyPageProfile({ browser, screen }, row);
   });
 });
 
 test.describe('マイページ（新規登録したユーザ）', () => {
-  test.beforeEach(async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openHomePage(context);
-    await registerNewMember(context);
+  test.beforeEach(async ({ agent, app }) => {
+    await app.open(SITE_PATH.home);
+    await agent.act(SIGNUP_GOAL, { params: NEW_MEMBER_SIGNUP_PARAMS });
   });
 
-  test('新規登録したユーザが削除できること', async ({ browser, screen }) => {
-    const context = { browser, screen };
-    const dialogMessages = await acceptDialogsAndRecordMessages(context);
+  test('新規登録したユーザが削除できること', async ({ agent, browser, screen }) => {
+    const dialogMessages = await acceptDialogsAndRecordMessages(browser);
 
-    await deleteAccount(context);
+    await agent.act('マイページの「退会する」ボタンを押す');
 
     await expect.poll(() => dialogMessages).toContain(WITHDRAWAL_COMPLETE_MESSAGE);
-    await expectCurrentPage(context, SITE_PATH.home);
+    await expectPageUrl({ browser, screen }, SITE_PATH.home);
   });
 
-  test('設定したアイコンがマイページに表示されること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openIconSettings(context);
-    await uploadIconImage(context, UPLOAD_FILE.imageUnder10Kilobytes);
-    await setIconZoom(context, ICON_ZOOM_PERCENT);
-    await setIconBorderColor(context, ICON_BORDER_COLOR);
-    await confirmIconSettings(context);
+  test('設定したアイコンがマイページに表示されること', async ({ agent, browser, screen }) => {
+    await agent.act('マイページの「アイコン設定」を開く');
+    // ズーム・枠線色・画像添付はこの画面の低レベルな操作そのものが対象のため、直接操作する。
+    await attachIconImage(screen, UPLOAD_FILE.imageUnder10Kilobytes);
+    await setIconZoom(browser, ICON_ZOOM_PERCENT);
+    await setIconBorderColor(browser, ICON_BORDER_COLOR);
+    await agent.act('アイコン設定の「確定」ボタンを押す');
 
-    await expectIconDisplayed(context);
-    await takeEvidenceScreenshot(context, 'アイコンが存在する');
-    await saveHtmlSnapshot(context, 'アイコンが存在する');
-    await expectIconWidth(context, ICON_WIDTH_PIXELS);
-    await expectIconBorderColor(context, ICON_BORDER_COLOR);
+    await expect(browser.locator('.img-thumbnail')).toBeVisible();
+    await saveHtmlSnapshot(browser, 'アイコンが存在する');
+    await expectIconWidth(browser, ICON_WIDTH_PIXELS);
+    await expectIconBorderColor(browser, ICON_BORDER_COLOR);
   });
 
   test('新規登録したユーザの情報が表示されること', async ({ browser, screen }) => {
-    const context = { browser, screen };
-
-    await expectCurrentPage(context, SITE_PATH.mypage);
-    await expectMyPageProfile(context, {
-      email: NEW_MEMBER.email,
-      username: NEW_MEMBER.username,
-      rank: '一般会員',
-      address: NEW_MEMBER.address,
-      tel: NEW_MEMBER.tel,
-      gender: NEW_MEMBER.gender,
-      birthday: NEW_MEMBER.displayedBirthday,
-      notification: NEW_MEMBER.notification,
-    });
+    await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
+    await expectMyPageProfile(
+      { browser, screen },
+      {
+        email: NEW_MEMBER.email,
+        username: NEW_MEMBER.username,
+        rank: NEW_MEMBER.rank,
+        address: NEW_MEMBER.address,
+        tel: NEW_MEMBER.tel,
+        gender: NEW_MEMBER.gender,
+        birthday: NEW_MEMBER.displayedBirthday,
+        notification: NEW_MEMBER.notification,
+      },
+    );
   });
 
-  test('アイコン設定で画像以外のファイルはエラーとなること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openIconSettings(context);
+  test('アイコン設定で画像以外のファイルはエラーとなること', async ({ agent, browser, screen }) => {
+    await agent.act('マイページの「アイコン設定」を開く');
 
-    await uploadIconImage(context, UPLOAD_FILE.textFile);
+    await attachIconImage(screen, UPLOAD_FILE.textFile);
 
-    await expectIconErrorMessage(context, ICON_IMAGE_TYPE_ERROR);
+    await expectElementText({ browser, screen }, '.invalid-feedback', ICON_IMAGE_TYPE_ERROR);
   });
 
-  test('アイコン設定で10KBを越えるファイルはエラーとなること', async ({ app, browser, screen }) => {
-    const context = { app, browser, screen };
-    await openIconSettings(context);
+  test('アイコン設定で10KBを越えるファイルはエラーとなること', async ({ agent, browser, screen }) => {
+    await agent.act('マイページの「アイコン設定」を開く');
 
-    await uploadIconImage(context, UPLOAD_FILE.imageOver10Kilobytes);
+    await attachIconImage(screen, UPLOAD_FILE.imageOver10Kilobytes);
 
-    await expectIconErrorMessage(context, ICON_SIZE_ERROR);
+    await expectElementText({ browser, screen }, '.invalid-feedback', ICON_SIZE_ERROR);
   });
 });

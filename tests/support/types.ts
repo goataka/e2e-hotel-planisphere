@@ -4,5 +4,6 @@ import type { TestFixtures } from 'e2e';
 import type { Browser, FrameScreen } from '@e2e-dev/web';
 
 export type App = TestFixtures['app'];
+export type Agent = TestFixtures['agent'];
 export type Screen = TestFixtures['screen'];
 export type { Browser, FrameScreen };

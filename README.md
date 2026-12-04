@@ -11,6 +11,7 @@
   - ソース：[e2e-inc/e2e](https://github.com/e2e-inc/e2e)
 - 言語：TypeScript
 - Node.js：22.22.3 以上、または 24.8.0 以上
+- AI ゲートウェイ：`ai` パッケージの `gateway` 経由でモデルを呼び出す
 
 ## フォルダ構成
 
@@ -18,7 +19,13 @@
   - 対象サイト、ブラウザ、画面サイズ、証跡の設定
 - tests
   - `*.e2e.ts`：機能ごとのテスト
-  - support：画面操作・確認のヘルパーと、テストデータ
+  - `auth.setup.e2e.ts`：会員ごとにサインインし、セッションを保存する
+  - support
+    - `goals.ts`：`agent.act` に渡す操作の指示文
+    - `checks.ts`：`expect` による画面の確認
+    - `mechanics.ts`：アイコン画像のズームや枠線など、低レベルな操作
+    - `billing.ts`、`dates.ts`：料金と日付の計算
+    - `site.ts`、`types.ts`：サイトの情報と型
 - data
   - アップロードに使うファイル
 - .github/workflows
@@ -36,6 +43,10 @@
 
 - 依存関係をインストールする
   - `pnpm install`
+- 環境変数を設定する
+  - `AI_GATEWAY_API_KEY`：`agent.act` が使う AI ゲートウェイの API キー（必須）
+  - `PREMIUM_MEMBER_PASSWORD`、`NORMAL_MEMBER_PASSWORD`：定義済み会員のパスワードを上書きする（任意）
+  - `APP_URL`：対象サイトの URL を上書きする（任意）
 - ブラウザを取得する
   - Linux では依存ライブラリも入れる
   - `pnpm exec e2e-web install chromium --with-deps`
@@ -50,6 +61,10 @@
   - `pnpm exec e2e list`
 - 対象サイトの URL を変える
   - `APP_URL=https://example.com pnpm test`
+- 会員のセッションについて
+  - `auth.setup.e2e.ts` が会員ごとにサインインし、結果を保存する
+  - 保存したセッションは `{ session: 'premiumMember' }` などの指定で再利用する
+  - 先に `auth.setup.e2e.ts` が実行されるように `pnpm test` で全体を実行する
 
 ## 自動チェック
 
@@ -70,11 +85,13 @@
   - Gherkin の `features` は使わない
   - シナリオ名は `test` と `describe` の名前として残す
 - ステップ定義
-  - `step_definitions` の処理は `tests/support/steps.ts` に移す
+  - `step_definitions` の手順は `agent.act` の指示文（`tests/support/goals.ts`）に移す
+  - 画面の確認は `tests/support/checks.ts` に移す
   - 料金計算は `tests/support/billing.ts` に移す
 - AI エージェント
-  - e2e の `agent.act` などは使わない
-  - すべて決定的な操作と確認にする
+  - 画面操作の手順は `agent.act` に自然言語で渡し、値は `params` で差し込む
+  - 値の確認は `expect` で決定的に行い、画面の文言や料金は厳密に比べる
+  - 画面の細かい操作（アイコンのズームや枠線など）は `mechanics.ts` で直接行う
 - 新しいタブ
   - 予約画面は `browser.waitForPopup` で取得する
 - ダイアログ
@@ -85,6 +102,8 @@
 
 ## 注意
 
-- 初回の実行では、セレクターと期待値がサイトの実際の表示と合うかを確認する
+- 初回の実行では、`agent.act` の指示文と期待値がサイトの実際の表示と合うかを確認する
+- `agent.act` は AI モデルを呼び出すため、実行のたびに費用と時間がかかる
+- 実行結果は AI の操作に左右されうるため、失敗時はトレースで操作の内容を確認する
 - 録画とトレースは成功時も残すため、保存先の容量に注意する
 - e2e は実行時に匿名の利用状況を送信する。停止する場合は `pnpm exec e2e telemetry disable` を実行する
