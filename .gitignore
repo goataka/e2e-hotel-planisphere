@@ -1,0 +1,12 @@
+# 依存関係
+node_modules/
+
+# e2e の実行結果とキャッシュ
+.e2e/
+output/
+test-results/
+playwright-report/
+
+# 環境変数
+.env
+.env.*

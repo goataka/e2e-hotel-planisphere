@@ -1,0 +1,39 @@
+{
+  "name": "e2e-hotel-planisphere",
+  "version": "2026.12.4",
+  "private": true,
+  "type": "module",
+  "description": "e2e（e2e-inc/e2e）でHOTEL PLANISPHEREのテストを実装する実験リポジトリ",
+  "license": "MIT",
+  "packageManager": "pnpm@11.2.2",
+  "engines": {
+    "node": "^22.22.3 || >=24.8.0"
+  },
+  "scripts": {
+    "test": "e2e run",
+    "lint": "pnpm run lint:markdown && pnpm run lint:actionlint && pnpm run lint:secrets && pnpm run lint:format && pnpm run lint:typecheck",
+    "lint:markdown": "markdownlint \"**/*.md\" --ignore node_modules",
+    "lint:actionlint": "node-actionlint",
+    "lint:secrets": "secretlint \"**/*\"",
+    "lint:format": "prettier --check .",
+    "lint:typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.md": "markdownlint --ignore node_modules",
+    "*.{ts,json,yml,yaml}": "prettier --write"
+  },
+  "devDependencies": {
+    "@e2e-dev/web": "^0.17.0",
+    "@types/node": "^24.0.0",
+    "e2e": "^0.25.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
+    "markdownlint-cli": "^0.50.1",
+    "node-actionlint": "^1.2.2",
+    "prettier": "^3.10.1",
+    "secretlint": "^14.1.0",
+    "typescript": "^5.9.3"
+  }
+}
