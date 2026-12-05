@@ -1,6 +1,6 @@
 // features/mypage.feature と features/mypage-new.feature に対応する。
 import { test } from '@e2e-dev/web';
-import { expect } from 'e2e';
+import { credentials, expect } from 'e2e';
 import { expectElementText, expectMyPageProfile, expectPageUrl } from './support/checks.ts';
 import { NEW_MEMBER, NEW_MEMBER_SIGNUP_PARAMS, SIGN_IN_GOAL, SIGNUP_GOAL } from './support/goals.ts';
 import {
@@ -15,7 +15,8 @@ import {
 import { REGISTERED_USER, SITE_PATH, UPLOAD_FILE } from './support/site.ts';
 
 const ICON_ZOOM_PERCENT = 80;
-const ICON_WIDTH_PIXELS = 65;
+// サイトは拡大率の値をそのまま画像の幅（px）にする。
+const ICON_WIDTH_PIXELS = 80;
 const ICON_BORDER_COLOR = '#000000';
 const WITHDRAWAL_COMPLETE_MESSAGE = '退会処理を完了しました。ご利用ありがとうございました。';
 const ICON_IMAGE_TYPE_ERROR = '画像ファイルを選択してください。';
@@ -29,7 +30,8 @@ test.describe('マイページ（定義済みユーザ）', () => {
   test.each([
     {
       email: REGISTERED_USER.premiumMember.email,
-      password: REGISTERED_USER.premiumMember.password,
+      credentialName: 'premiumMember',
+      password: '',
       rank: 'プレミアム会員',
       username: '山田一郎',
       address: '東京都豊島区池袋',
@@ -40,7 +42,8 @@ test.describe('マイページ（定義済みユーザ）', () => {
     },
     {
       email: REGISTERED_USER.normalMember.email,
-      password: REGISTERED_USER.normalMember.password,
+      credentialName: 'normalMember',
+      password: '',
       rank: '一般会員',
       username: '松本さくら',
       address: '神奈川県横浜市鶴見区大黒ふ頭',
@@ -51,6 +54,7 @@ test.describe('マイページ（定義済みユーザ）', () => {
     },
     {
       email: 'jun@example.com',
+      credentialName: null,
       password: 'pa55w0rd!',
       rank: 'プレミアム会員',
       username: '林潤',
@@ -62,6 +66,7 @@ test.describe('マイページ（定義済みユーザ）', () => {
     },
     {
       email: 'yoshiki@example.com',
+      credentialName: null,
       password: 'pass-pass',
       rank: '一般会員',
       username: '木村良樹',
@@ -72,7 +77,9 @@ test.describe('マイページ（定義済みユーザ）', () => {
       notification: '受け取る',
     },
   ])('定義済みユーザの情報が表示されること（$email）', async (row, { agent, browser, screen }) => {
-    await agent.act(SIGN_IN_GOAL, { params: { email: row.email, password: row.password } });
+    // 設定ファイルの会員はシークレットとして渡す。平文で渡すと伏せ字の文字列が入力されてしまう。
+    const pass = row.credentialName ? credentials.user(row.credentialName).password : row.password;
+    await agent.act(SIGN_IN_GOAL, { params: { email: row.email, pass } });
 
     await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
     await expectMyPageProfile({ browser, screen }, row);

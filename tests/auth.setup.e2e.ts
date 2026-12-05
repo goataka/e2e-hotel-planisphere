@@ -12,7 +12,7 @@ test.setup(
     const member = credentials.user('premiumMember');
     await app.open(SITE_PATH.home);
 
-    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, password: member.password } });
+    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, pass: member.password } });
 
     await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
     await session.save('premiumMember');
@@ -26,7 +26,7 @@ test.setup(
     const member = credentials.user('normalMember');
     await app.open(SITE_PATH.home);
 
-    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, password: member.password } });
+    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, pass: member.password } });
 
     await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
     await session.save('normalMember');

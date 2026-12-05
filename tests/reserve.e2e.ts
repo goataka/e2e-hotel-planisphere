@@ -14,6 +14,7 @@ import {
   expectSuccessDialogMessage,
   expectTotalBill,
 } from './support/checks.ts';
+import { typeIntoField } from './support/mechanics.ts';
 import { REGISTERED_USER, SITE_PATH } from './support/site.ts';
 import type { Agent, Browser } from './support/types.ts';
 
@@ -30,6 +31,7 @@ const ROOM_NAME = {
 const REQUIRED_FIELD_MESSAGE = 'このフィールドを入力してください。';
 const RESERVATION_COMPLETE_MESSAGE = 'ご来館、心よりお待ちしております。';
 const GUEST_NAME = 'テスト太郎';
+const PREMIUM_MEMBER_NAME = '山田一郎';
 const NONE_LABEL = 'なし';
 const TOMORROW_DAYS = 1;
 const TODAY_DAYS = 0;
@@ -72,21 +74,21 @@ test.describe('宿泊予約', () => {
     await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
     await expectPageText(page, PLAN_NAME.limitedTimeBenefit);
-    await expectFieldValue(page, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
-    await expectFieldValue(page, '宿泊数', '1');
-    await expectFieldValue(page, '人数', '1');
+    await expectFieldValue(page, '#date', slashDateAfterDays(TOMORROW_DAYS));
+    await expectFieldValue(page, '#term', '1');
+    await expectFieldValue(page, '#head-count', '1');
     await expectNoPageText(page, 'メールアドレス');
     await expectNoPageText(page, '電話番号');
 
     await agent.act('確認のご連絡を「メールでのご連絡」に指定する');
     await expectPageText(page, 'メールアドレス');
     await expectNoPageText(page, '電話番号');
-    await expectFieldValue(page, 'メールアドレス', '');
+    await expectFieldValue(page, '#email', '');
 
     await agent.act('確認のご連絡を「電話でのご連絡」に指定する');
     await expectNoPageText(page, 'メールアドレス');
     await expectPageText(page, '電話番号');
-    await expectFieldValue(page, '電話番号', '');
+    await expectFieldValue(page, '#tel', '');
 
     await expectRoomInformation(page, ROOM_NAME.standardTwin);
   });
@@ -99,22 +101,22 @@ test.describe('宿泊予約', () => {
       await openReservationForPlan(browser, agent, PLAN_NAME.premium);
 
       await expectPageText(page, PLAN_NAME.premium);
-      await expectFieldValue(page, '宿泊日', slashDateAfterDays(TOMORROW_DAYS));
-      await expectFieldValue(page, '宿泊数', '1');
-      await expectFieldValue(page, '人数', '2');
-      await expectFieldValue(page, '氏名', '山田一郎');
+      await expectFieldValue(page, '#date', slashDateAfterDays(TOMORROW_DAYS));
+      await expectFieldValue(page, '#term', '1');
+      await expectFieldValue(page, '#head-count', '2');
+      await expectFieldValue(page, '#username', PREMIUM_MEMBER_NAME);
       await expectNoPageText(page, 'メールアドレス');
       await expectNoPageText(page, '電話番号');
 
       await agent.act('確認のご連絡を「メールでのご連絡」に指定する');
       await expectPageText(page, 'メールアドレス');
       await expectNoPageText(page, '電話番号');
-      await expectFieldValue(page, 'メールアドレス', REGISTERED_USER.premiumMember.email);
+      await expectFieldValue(page, '#email', REGISTERED_USER.premiumMember.email);
 
       await agent.act('確認のご連絡を「電話でのご連絡」に指定する');
       await expectNoPageText(page, 'メールアドレス');
       await expectPageText(page, '電話番号');
-      await expectFieldValue(page, '電話番号', '01234567891');
+      await expectFieldValue(page, '#tel', '01234567891');
 
       await expectRoomInformation(page, ROOM_NAME.premiumTwin);
     },
@@ -162,9 +164,12 @@ test.describe('宿泊予約', () => {
     const page = { browser, screen };
     await openReservationForPlan(browser, agent, PLAN_NAME.limitedTimeBenefit);
 
-    await agent.act(FILL_FORM_GOAL, {
-      params: { date: '12/3//345', term: 'a', headCount: 'a', username: GUEST_NAME },
+    await agent.act('予約フォームの宿泊日に {date}、氏名に {username} を入力する', {
+      params: { date: '12/3//345', username: GUEST_NAME },
     });
+    // 数値入力欄へ文字を打つ操作そのものが対象のため、直接操作する（ブラウザは文字を受け付けず空になる）。
+    await typeIntoField(browser, '#term', 'a');
+    await typeIntoField(browser, '#head-count', 'a');
 
     await expectFieldError(page, '#date', '有効な値を入力してください。');
     await expectFieldError(page, '#term', REQUIRED_FIELD_MESSAGE);
@@ -229,7 +234,7 @@ test.describe('宿泊予約', () => {
         date: slashDateAfterDays(PREMIUM_STAY_START_DAYS),
         term: `${PREMIUM_NIGHTS}`,
         headCount: PREMIUM_HEAD_COUNT,
-        username: REGISTERED_USER.premiumMember.email,
+        username: PREMIUM_MEMBER_NAME,
       },
     });
     await agent.act('確認のご連絡を「メールでのご連絡」に指定し、ご要望・ご連絡事項等に {comment} を入力する', {
@@ -247,7 +252,7 @@ test.describe('宿泊予約', () => {
     await expectElementText(page, '#plans', '朝食バイキング');
     await expectElementText(page, '#plans', '昼からチェックインプラン');
     await expect(browser.locator('#plans')).not.toContainText('お得な観光プラン');
-    await expectElementText(page, '#username', '山田一郎');
+    await expectElementText(page, '#username', PREMIUM_MEMBER_NAME);
     await expectElementText(page, '#contact', `メール：${REGISTERED_USER.premiumMember.email}`);
     await expectElementText(page, '#comment', 'いいいいいいい');
 

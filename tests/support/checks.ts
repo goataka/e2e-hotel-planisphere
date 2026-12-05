@@ -26,9 +26,9 @@ export const expectNoPageText = (context: Context, text: string): Promise<void> 
 export const expectElementText = (context: Context, selector: string, text: string): Promise<void> =>
   expect(context.browser.locator(selector)).toContainText(text);
 
-// 入力欄（ラベル）の値。
-export const expectFieldValue = (context: Context, label: string, value: string): Promise<void> =>
-  expect(context.screen.getByLabel(label)).toHaveValue(value);
+// 入力欄（CSS セレクター）の値。ラベルには「必須」バッジが付くため、ID で特定する。
+export const expectFieldValue = (context: Context, selector: string, value: string): Promise<void> =>
+  expect(context.browser.locator(selector)).toHaveValue(value);
 
 // 入力欄の直後にあるエラーメッセージ。
 export const expectFieldError = (context: Context, fieldSelector: string, message: string): Promise<void> =>
