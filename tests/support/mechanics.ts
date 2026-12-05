@@ -30,6 +30,13 @@ export const setIconBorderColor = async (browser: Browser, color: string): Promi
   }, color);
 };
 
+// 入力欄を空にしてからキー入力し、Tab でフォーカスを外して検証を走らせる。
+export const typeIntoField = async (browser: Browser, selector: string, text: string): Promise<void> => {
+  await browser.locator(selector).fill('');
+  await browser.keyboard.type(text);
+  await browser.keyboard.press('Tab');
+};
+
 // ファイル入力にプロジェクト相対パスのファイルを添付する。
 export const attachIconImage = (screen: Screen, filePath: string): Promise<void> =>
   screen.getByLabel('アイコン画像').setInputFiles(filePath);

@@ -17,7 +17,7 @@ test.describe('ログイン', () => {
   test('定義済みユーザでログインができること', async ({ agent, browser, screen }) => {
     const member = credentials.user('premiumMember');
 
-    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, password: member.password } });
+    await agent.act(SIGN_IN_GOAL, { params: { email: member.username, pass: member.password } });
 
     await expectPageUrl({ browser, screen }, SITE_PATH.mypage);
   });
@@ -31,7 +31,7 @@ test.describe('ログイン', () => {
 
   test('未登録のユーザでエラーとなること', async ({ agent, browser, screen }) => {
     await agent.act(SIGN_IN_GOAL, {
-      params: { email: UNREGISTERED_USER.email, password: UNREGISTERED_USER.password },
+      params: { email: UNREGISTERED_USER.email, pass: UNREGISTERED_USER.password },
     });
 
     await expectElementText({ browser, screen }, '#email-message', UNREGISTERED_USER_MESSAGE);

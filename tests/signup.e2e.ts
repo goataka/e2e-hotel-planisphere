@@ -6,18 +6,19 @@ import { SIGNUP_GOAL } from './support/goals.ts';
 
 const NEW_USER = {
   email: 'new-user@example.com',
-  password: 'password',
+  // 「password」はプレミアム会員のパスワードと同じ文字列で伏せ字になるため使わない。
+  password: 'newuser123',
   username: '新規ユーザ１',
 } as const;
 
 const NEW_USER_SIGNUP_PARAMS = {
   email: NEW_USER.email,
-  password: NEW_USER.password,
-  passwordConfirmation: NEW_USER.password,
+  pass: NEW_USER.password,
+  passConfirmation: NEW_USER.password,
   username: NEW_USER.username,
   address: '神奈川県横浜市港区',
   tel: '01234567891',
-  birthday: '01-01-2000',
+  birthday: '2000-01-01',
   rank: '一般会員',
   gender: '女性',
   notification: '受け取る',
@@ -35,20 +36,10 @@ test.describe('会員登録', () => {
   });
 
   test('必須項目を未入力にするとエラーとなること', async ({ agent, browser, screen }) => {
-    await agent.act(SIGNUP_GOAL, {
-      params: {
-        email: '',
-        password: '',
-        passwordConfirmation: '',
-        username: '',
-        address: '',
-        tel: '',
-        birthday: '',
-        rank: 'プレミアム会員',
-        gender: '回答しない',
-        notification: '受け取らない',
-      },
-    });
+    await agent.act(
+      '会員登録ページを開き、メールアドレス・パスワード・パスワード（確認）・氏名・住所・電話番号・生年月日は何も入力せず空のままにし、会員ランクを {rank}、性別を {gender}、お知らせを {notification} に指定して「登録」ボタンを押す',
+      { params: { rank: 'プレミアム会員', gender: '回答しない', notification: '受け取らない' } },
+    );
 
     await expectRequiredFieldError({ browser, screen }, '#email');
     await expectRequiredFieldError({ browser, screen }, '#password');
@@ -64,12 +55,12 @@ test.describe('会員登録', () => {
     await agent.act(SIGNUP_GOAL, {
       params: {
         email: 'a',
-        password: '1234567',
-        passwordConfirmation: '1',
+        pass: '1234567',
+        passConfirmation: '1',
         username: 'テストテスト',
         address: '千葉県千葉市',
         tel: '1234567890',
-        birthday: '01-01-2000',
+        birthday: '2000-01-01',
         rank: '一般会員',
         gender: 'その他',
         notification: '受け取る',
@@ -99,7 +90,7 @@ test.describe('会員登録', () => {
     await agent.act(SIGNUP_GOAL, {
       params: {
         ...NEW_USER_SIGNUP_PARAMS,
-        passwordConfirmation: '123456789',
+        passConfirmation: '123456789',
         gender: '男性',
       },
     });
