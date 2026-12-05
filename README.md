@@ -29,7 +29,7 @@
 - data
   - アップロードに使うファイル
 - .github/workflows
-  - lint と e2e のワークフロー
+  - lint のワークフロー（e2e は GitHub Actions では実行しない）
 
 ## テストの対応表
 
@@ -108,7 +108,7 @@
 
 - 初回の実行では、`agent.act` の指示文と期待値がサイトの実際の表示と合うかを確認する
 - `agent.act` は Claude Code を呼び出すため、実行のたびに利用枠と時間を使う
-- CI（GitHub Actions）では Claude Code のログインがないため、`agent.act` は動かない
+- e2e は GitHub Actions では実行しない。Claude Code にログインした環境で手元から `pnpm test` を実行する
 - 実行結果は AI の操作に左右されうるため、失敗時はトレースで操作の内容を確認する
 - 録画とトレースは成功時も残すため、保存先の容量に注意する
 - e2e は実行時に匿名の利用状況を送信する。停止する場合は `pnpm exec e2e telemetry disable` を実行する
