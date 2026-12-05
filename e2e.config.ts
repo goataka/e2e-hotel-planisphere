@@ -1,6 +1,6 @@
 import { defineConfig } from 'e2e';
 import { web } from '@e2e-dev/web';
-import { gateway } from 'ai';
+import { claudeCode } from '@e2e-dev/acp';
 
 // 対象サイトのオリジン。環境変数 APP_URL で差し替えられる。
 const APP_URL = process.env.APP_URL ?? 'https://hotel-example-site.takeyaqa.dev';
@@ -9,8 +9,9 @@ const APP_URL = process.env.APP_URL ?? 'https://hotel-example-site.takeyaqa.dev'
 const WINDOW_SIZE = { width: 1980, height: 1080 };
 const LOCALE = 'ja-JP';
 
-// モデルは Vercel AI Gateway 経由。環境変数 AI_GATEWAY_API_KEY を設定して使う。
-const MODEL_ID = 'openai/gpt-6-luna-fast';
+// エージェントは Claude Code のログインで動かす（API キー不要）。
+// 事前に `claude` でサインインしておく。
+const AGENT_SYSTEM = 'You are a thorough QA agent. Verify every outcome.';
 
 export default defineConfig({
   tests: ['tests/**/*.e2e.ts'],
@@ -28,8 +29,7 @@ export default defineConfig({
   ],
   agents: {
     default: {
-      model: gateway(MODEL_ID),
-      system: 'You are a thorough QA agent. Verify every outcome.',
+      executor: claudeCode({ system: AGENT_SYSTEM }),
       context: 'HOTEL PLANISPHERE is a Japanese hotel booking practice site. Labels and messages are in Japanese.',
     },
   },

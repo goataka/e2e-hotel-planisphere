@@ -11,7 +11,7 @@
   - ソース：[e2e-inc/e2e](https://github.com/e2e-inc/e2e)
 - 言語：TypeScript
 - Node.js：22.22.3 以上、または 24.8.0 以上
-- AI ゲートウェイ：`ai` パッケージの `gateway` 経由でモデルを呼び出す
+- AI エージェント：Claude Code（`@e2e-dev/acp` 経由、API キー不要）
 
 ## フォルダ構成
 
@@ -43,10 +43,12 @@
 
 - 依存関係をインストールする
   - `pnpm install`
-- 環境変数を設定する
-  - `AI_GATEWAY_API_KEY`：`agent.act` が使う AI ゲートウェイの API キー（必須）
-  - `PREMIUM_MEMBER_PASSWORD`、`NORMAL_MEMBER_PASSWORD`：定義済み会員のパスワードを上書きする（任意）
-  - `APP_URL`：対象サイトの URL を上書きする（任意）
+- Claude Code にサインインする
+  - `claude` を実行して、Claude のアカウントでログインする
+  - `agent.act` はこのログインを使うため、API キーは不要
+- 環境変数（任意）
+  - `PREMIUM_MEMBER_PASSWORD`、`NORMAL_MEMBER_PASSWORD`：定義済み会員のパスワードを上書きする
+  - `APP_URL`：対象サイトの URL を上書きする
 - ブラウザを取得する
   - Linux では依存ライブラリも入れる
   - `pnpm exec e2e-web install chromium --with-deps`
@@ -90,6 +92,8 @@
   - 料金計算は `tests/support/billing.ts` に移す
 - AI エージェント
   - 画面操作の手順は `agent.act` に自然言語で渡し、値は `params` で差し込む
+  - エージェントは Claude Code（`claudeCode()`）が担当する
+  - Claude のプランの利用枠を使う（API の従量課金ではない）
   - 値の確認は `expect` で決定的に行い、画面の文言や料金は厳密に比べる
   - 画面の細かい操作（アイコンのズームや枠線など）は `mechanics.ts` で直接行う
 - 新しいタブ
@@ -103,7 +107,8 @@
 ## 注意
 
 - 初回の実行では、`agent.act` の指示文と期待値がサイトの実際の表示と合うかを確認する
-- `agent.act` は AI モデルを呼び出すため、実行のたびに費用と時間がかかる
+- `agent.act` は Claude Code を呼び出すため、実行のたびに利用枠と時間を使う
+- CI（GitHub Actions）では Claude Code のログインがないため、`agent.act` は動かない
 - 実行結果は AI の操作に左右されうるため、失敗時はトレースで操作の内容を確認する
 - 録画とトレースは成功時も残すため、保存先の容量に注意する
 - e2e は実行時に匿名の利用状況を送信する。停止する場合は `pnpm exec e2e telemetry disable` を実行する
